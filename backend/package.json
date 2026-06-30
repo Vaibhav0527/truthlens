@@ -1,0 +1,40 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "test": "node --test prisma/transform.test.js prisma/routes.test.js",
+    "start": "node index.js",
+    "dev": "nodemon index.js",
+    "build": "npm run db:setup",
+    "db:setup": "npm --prefix prisma install --no-audit && npm --prefix prisma run generate",
+    "db:deploy": "node --env-file-if-exists=.env prisma/node_modules/prisma/build/index.js migrate deploy --schema=prisma/schema.prisma",
+    "db:check": "node --env-file-if-exists=.env --test prisma/integration.test.js",
+    "db:preview": "node --env-file-if-exists=.env prisma/import.js",
+    "db:import": "node --env-file-if-exists=.env prisma/import.js --apply"
+  },
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.9.0",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "dotenv": "^17.3.1",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.2.1",
+    "form-data": "^4.0.5",
+    "fs": "^0.0.1-security",
+    "helmet": "^8.1.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.2.1",
+    "multer": "^2.0.2",
+    "node-fetch": "^2.7.0",
+    "nodemailer": "^8.0.1",
+    "nodemon": "^3.1.11",
+    "validator": "^13.15.26"
+  }
+}
