@@ -1,0 +1,13 @@
+node_modules
+**/node_modules
+.env
+.env.*
+**/.env*
+.venv
+**/.venv
+__pycache__
+**/__pycache__
+*.pyc
+dist
+rag_knowledge.json
+**/rag_knowledge.json

@@ -1,0 +1,12 @@
+{
+  "name": "truthsearch-postgres",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "prisma generate",
+    "deploy": "prisma migrate deploy",
+    "import": "node import.js",
+    "test": "node --test integration.test.js"
+  },
+  "dependencies": { "@prisma/client": "6.19.0", "prisma": "6.19.0" }
+}

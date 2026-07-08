@@ -1,0 +1,38 @@
+services:
+  python-ai:
+    build:
+      context: ./backend/fake_python
+    restart: unless-stopped
+    environment:
+      - TAVILY_API_KEY
+      - OPENROUTER_API_KEY
+      - GROQ_API_KEY
+      - GEMINI_API_KEY
+    ports:
+      - "8000:8000"
+
+  node-api:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      - PYTHON_API_URL=http://python-ai:8000
+    ports:
+      - "4000:4000"
+    depends_on:
+      - python-ai
+
+  frontend:
+    environment:
+      - VITE_SERVER_URL=http://localhost:8000
+      - VITE_BACKEND_URL=http://localhost:4000
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+    depends_on:
+      - node-api
+      - python-ai
