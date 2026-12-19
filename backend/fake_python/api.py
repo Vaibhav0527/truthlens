@@ -12,6 +12,14 @@ from fastapi import UploadFile, HTTPException, Form, Request
 from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
 from news import daily_news
+from news_intelligence import (
+    cluster_articles,
+    compare_coverage,
+    compute_trending,
+    extract_article_claims,
+    generate_daily_briefing,
+    recommend_articles,
+)
 from agent_pipeline import run_multi_agent_fact_check, stream_multi_agent_fact_check
 from rag_store import rag_store
 from job_manager import submit_job, get_job
@@ -47,6 +55,63 @@ class UrlCheckRequest(BaseModel):
 @app.get("/news")
 def news():
     return daily_news()
+
+
+class NewsArticlesPayload(BaseModel):
+    articles: list[dict] = []
+
+
+class RecommendPayload(BaseModel):
+    articles: list[dict] = []
+    preferred_topics: list[str] = []
+    history_texts: list[str] = []
+    top_k: int = 15
+
+
+class ExtractClaimsPayload(BaseModel):
+    title: str = ""
+    text: str = ""
+
+
+@app.get("/news/clusters")
+def get_news_clusters():
+    feed = daily_news()
+    return {"clusters": cluster_articles(feed.get("articles", [])), "updated": feed.get("updated", 0)}
+
+
+@app.get("/news/trending")
+def get_news_trending():
+    feed = daily_news()
+    return {"trending": compute_trending(feed.get("articles", [])), "updated": feed.get("updated", 0)}
+
+
+@app.post("/news/briefing")
+def post_news_briefing(payload: NewsArticlesPayload):
+    articles = payload.articles or daily_news().get("articles", [])
+    return generate_daily_briefing(articles)
+
+
+@app.post("/news/compare")
+def post_news_compare(payload: NewsArticlesPayload):
+    return compare_coverage(payload.articles)
+
+
+@app.post("/news/recommend")
+def post_news_recommend(payload: RecommendPayload):
+    articles = payload.articles or daily_news().get("articles", [])
+    return {
+        "articles": recommend_articles(
+            articles,
+            preferred_topics=payload.preferred_topics,
+            history_texts=payload.history_texts,
+            top_k=payload.top_k,
+        )
+    }
+
+
+@app.post("/news/extract-claims")
+def post_extract_claims(payload: ExtractClaimsPayload):
+    return {"claims": extract_article_claims(payload.title, payload.text)}
 
 
 groq_client = Groq() if os.getenv("GROQ_API_KEY") else None

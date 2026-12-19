@@ -4,7 +4,7 @@ uvicorn[standard]>=0.24.0
 python-multipart>=0.0.6
 requests>=2.31.0
 
-# AI/ML & LangChain Framework
+# AI/ML, Embeddings & LangChain/LangGraph
 langchain>=0.3.0
 langchain-groq>=0.1.0
 langchain-community>=0.3.0
@@ -13,8 +13,13 @@ langgraph>=0.2.0
 groq>=0.4.0
 langchain-openai>=0.1.0
 openai>=1.0.0
+sentence-transformers>=3.0.0
+rank-bm25>=0.2.2
+scikit-learn>=1.4.0
+langfuse>=2.0.0
 
-# Background Jobs & Caching
+# Database, Background Jobs & Caching
+psycopg[binary]>=3.1.0
 celery>=5.4.0
 redis>=5.0.0
 

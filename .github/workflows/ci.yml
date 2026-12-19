@@ -65,8 +65,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - run: python -m py_compile api.py agent_pipeline.py rag_store.py cv_processor.py content_credentials.py news.py article.py job_manager.py celery_app.py tasks.py
-      - run: python -m unittest test_phase1.py test_verification.py -v
+      - run: python -m py_compile api.py agent_pipeline.py rag_store.py embeddings.py observability.py grounding.py news_intelligence.py cv_processor.py content_credentials.py news.py article.py job_manager.py celery_app.py tasks.py
+      - run: python -m unittest test_phase1.py test_phase2.py test_verification.py -v
 
   frontend-build:
     runs-on: ubuntu-latest

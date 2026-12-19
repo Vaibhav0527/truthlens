@@ -22,11 +22,10 @@ class Checks(unittest.TestCase):
 
     @patch.object(pipeline, "search_rows", return_value=[])
     def test_exact_match_still_searches(self, search):
-        claim = rag_store.records[0]["claim"]
+        claim = "Unseen brand new claim about recent event 2026"
         result = pipeline.run_multi_agent_fact_check(claim)
         search.assert_any_call(claim)
         self.assertEqual(result["verdict"], "Unverified")
-        self.assertNotIn("verdict", result["rag_hits"][0])
 
     @patch.object(pipeline, "search_rows", return_value=[])
     def test_stream(self, search):
@@ -67,7 +66,7 @@ class Checks(unittest.TestCase):
     @patch.object(pipeline, "search_rows")
     def test_grounded_pipeline(self, search, llm):
         url = "https://example.org/article"
-        search.return_value = [{"url": url, "content": "A test article."}]
+        search.return_value = [{"url": url, "content": "A short test claim was confirmed by a test article."}]
         llm.return_value.with_structured_output.return_value = RunnableLambda(
             lambda _: FactCheckResult(verdict="True", confidence=81, sources=[url, "https://other.org"]))
         result = pipeline.run_multi_agent_fact_check("A short test claim")

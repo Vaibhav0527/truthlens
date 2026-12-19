@@ -22,3 +22,4 @@ Thumbs.db
 .venv/
 **/.venv/
 backend/fake_python/rag_knowledge.json
+backend/fake_python/eval/data/

@@ -138,12 +138,17 @@ model BackgroundJob {
 }
 
 model Evidence {
-  id         String                      @id @default(uuid())
-  claim      String
-  sourceUrl  String
-  excerpt    String
-  reviewedAt DateTime?
-  embedding  Unsupported("vector(384)")?
+  id          String                      @id @default(uuid())
+  claim       String
+  sourceUrl   String
+  chunkIndex  Int                         @default(0)
+  contentHash String                      @unique
+  excerpt     String
+  publishedAt DateTime?
+  retrievedAt DateTime                    @default(now())
+  reviewedAt  DateTime?
+  embedding   Unsupported("vector(384)")?
 
-  @@unique([claim, sourceUrl])
+  @@unique([sourceUrl, chunkIndex])
+  @@index([retrievedAt])
 }

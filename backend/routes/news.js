@@ -159,6 +159,65 @@ router.put("/preferences", async (req, res) => {
   res.json({ success: true, preferences: pref });
 });
 
+// ─── INTELLIGENT NEWS PROXIES (CLUSTERS, TRENDING, BRIEFING, COMPARE, RECOMMEND)
+router.get("/clusters", async (_req, res) => {
+  const r = await fetch(source + "/news/clusters", { signal: AbortSignal.timeout(15000) });
+  if (!r.ok) return res.status(r.status).json({ message: "Clustering unavailable" });
+  res.json(await r.json());
+});
+
+router.get("/trending", async (_req, res) => {
+  const r = await fetch(source + "/news/trending", { signal: AbortSignal.timeout(15000) });
+  if (!r.ok) return res.status(r.status).json({ message: "Trending unavailable" });
+  res.json(await r.json());
+});
+
+router.post("/briefing", async (req, res) => {
+  const articles = Array.isArray(req.body?.articles) && req.body.articles.length
+    ? req.body.articles
+    : await pg.article.findMany({ orderBy: { published: "desc" }, take: 12 });
+  const r = await fetch(source + "/news/briefing", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ articles }),
+    signal: AbortSignal.timeout(25000),
+  });
+  if (!r.ok) return res.status(r.status).json({ message: "Briefing unavailable" });
+  res.json(await r.json());
+});
+
+router.post("/compare", async (req, res) => {
+  const r = await fetch(source + "/news/compare", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ articles: req.body?.articles || [] }),
+    signal: AbortSignal.timeout(25000),
+  });
+  if (!r.ok) return res.status(r.status).json({ message: "Comparison unavailable" });
+  res.json(await r.json());
+});
+
+router.get("/recommendations", isAuth, async (req, res) => {
+  const [pref, historyRows, articles] = await Promise.all([
+    pg.userPreference.findUnique({ where: { userId: req.userId } }),
+    pg.readingHistory.findMany({ where: { userId: req.userId }, include: { article: true }, orderBy: { readAt: "desc" }, take: 15 }),
+    pg.article.findMany({ where: { published: { gte: new Date(Date.now() - 48 * 3600000) } }, orderBy: { published: "desc" }, take: 60 }),
+  ]);
+  const r = await fetch(source + "/news/recommend", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      articles,
+      preferred_topics: pref?.preferredTopics || [],
+      history_texts: historyRows.map((h) => `${h.article.title}. ${h.article.summary}`),
+      top_k: 15,
+    }),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!r.ok) return res.status(r.status).json({ message: "Recommendations unavailable" });
+  res.json(await r.json());
+});
+
 router.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
   res.status(503).json({ message: "News storage unavailable" });
