@@ -5,7 +5,7 @@ import { useReveal } from "../hooks/useReveal";
 import TiltCard from "../components/TiltCard";
 import Btn from "../components/Btn";
 import Scanner from "../components/Scanner";
-import { API, downloadReport } from "../utils/factcheckHelpers";
+import { API } from "../utils/factcheckHelpers";
 import Footer from "../components/Footer";
 
 // ─── FILTER CATEGORIES & DEFINITIONS ──────────────────────────────────────────
@@ -97,7 +97,7 @@ export default function VisionStudioPage({ t, setPage }) {
   });
 
   const fileRef = useRef(null);
-  const [rRef, rVis] = useReveal(0.04);
+  useReveal(0.04);
 
   // Handle image upload
   const handleFile = (e) => {
@@ -165,9 +165,31 @@ export default function VisionStudioPage({ t, setPage }) {
 
   // Auto-run default preset when image is uploaded
   useEffect(() => {
-    if (imgFile) {
-      runFilter("preset_ocr");
-    }
+    if (!imgFile) return;
+    let cancelled = false;
+    (async () => {
+      setProcessing(true);
+      try {
+        const fd = new FormData();
+        fd.append("file", imgFile);
+        fd.append("filter_type", "preset_ocr");
+        fd.append("params", JSON.stringify({}));
+        const { data } = await axios.post(`${API}/cv/apply-filter`, fd, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+        if (!cancelled && data.success) {
+          setProcessedUrl(data.image_data);
+          setMetrics(data.metrics);
+          setFilterDesc(data.description);
+          setActiveFilter("preset_ocr");
+        }
+      } catch (err) {
+        if (!cancelled) console.error("Filter error:", err);
+      } finally {
+        if (!cancelled) setProcessing(false);
+      }
+    })();
+    return () => { cancelled = true; };
   }, [imgFile]);
 
   // Download filtered image

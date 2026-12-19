@@ -2,7 +2,7 @@ import { useRef, useEffect } from "react";
 import { VERT, FRAG, lerp } from "../constants";
 
 // ─── WEBGL CARD ──────────────────────────────────────────────────────────────
-export default function WebGLCard({ t, isDark }) {
+export default function WebGLCard({ isDark }) {
   const canvasRef = useRef(null); const hoverRef = useRef(0); const mouseRef = useRef({ x: .5, y: .5 }); const timeRef = useRef(0);
   useEffect(() => {
     const canvas = canvasRef.current; const gl = canvas.getContext("webgl"); if (!gl) return;

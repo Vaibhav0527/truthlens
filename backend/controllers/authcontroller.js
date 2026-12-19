@@ -1,8 +1,11 @@
+import crypto from "crypto";
 import validator from "validator";
 import bcrypt from "bcrypt";
 import { sendOtpMail } from "../utils/nodemailer.js";
-import { pg } from "../config/database.js";
+import { userRepository } from "../repositories/userRepository.js";
+import { verifyGoogleIdentity } from "../services/googleVerify.js";
 import gentoken from "../utils/token.js";
+import { logger } from "../utils/logger.js";
 
 const getCookieOptions = (req) => {
   const isHttps =
@@ -43,7 +46,7 @@ const signup = async (req, res) => {
       return res.status(400).json({ success: false, message: "Password must be at least 8 characters" });
     }
 
-    const existingUser = await pg.user.findUnique({ where: { email: normalizedEmail } });
+    const existingUser = await userRepository.findByEmail(normalizedEmail);
     if (existingUser) {
       return res.status(409).json({ success: false, message: "An account with this email already exists" });
     }
@@ -51,19 +54,22 @@ const signup = async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    const user = await pg.user.create({ data: {
+    const user = await userRepository.create({
       fullname: fullname.trim(),
       email: normalizedEmail,
       password: hashedPassword,
       authProvider: "local",
-    } });
+    });
 
     const token = await gentoken(user.id);
     res.cookie("token", token, getCookieOptions(req));
 
     return res.status(201).json({ success: true, token, user: sanitizeUser(user) });
   } catch (error) {
-    if (error.code === "P2002") return res.status(409).json({ success: false, message: "Email already exists" });
+    if (error.code === "P2002") {
+      return res.status(409).json({ success: false, message: "Email already exists" });
+    }
+    logger.error("signup_error", { error: error.message });
     return res.status(500).json({ success: false, message: "Account request failed" });
   }
 };
@@ -77,7 +83,7 @@ const signin = async (req, res) => {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const user = await pg.user.findUnique({ where: { email: normalizedEmail } });
+    const user = await userRepository.findByEmail(normalizedEmail);
 
     if (!user) {
       return res.status(401).json({ success: false, message: "Invalid email or password" });
@@ -100,7 +106,7 @@ const signin = async (req, res) => {
 
     return res.status(200).json({ success: true, token, user: sanitizeUser(user) });
   } catch (error) {
-    console.error("Signin Error:", error);
+    logger.error("signin_error", { error: error.message });
     return res.status(500).json({ success: false, message: "Account request failed" });
   }
 };
@@ -114,26 +120,25 @@ const signout = async (req, res) => {
       sameSite: opts.sameSite,
     });
     return res.status(200).json({ success: true, message: "Signed out successfully" });
-  } catch (error) {
+  } catch {
     return res.status(500).json({ success: false, message: "Account request failed" });
   }
 };
 
 const googleAuth = async (req, res) => {
   try {
-    const { fullname, email } = req.body;
-    if (!fullname?.trim() || !email?.trim()) {
-      return res.status(400).json({ success: false, message: "Missing Google user details" });
+    const verified = await verifyGoogleIdentity(req.body || {});
+    if (!verified.ok) {
+      return res.status(verified.status).json({ success: false, message: verified.message });
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
-    let user = await pg.user.findUnique({ where: { email: normalizedEmail } });
+    let user = await userRepository.findByEmail(verified.email);
     if (!user) {
-      user = await pg.user.create({ data: {
-        fullname: fullname.trim(),
-        email: normalizedEmail,
+      user = await userRepository.create({
+        fullname: verified.fullname,
+        email: verified.email,
         authProvider: "google",
-      } });
+      });
     }
 
     const token = await gentoken(user.id);
@@ -141,7 +146,7 @@ const googleAuth = async (req, res) => {
 
     return res.status(200).json({ success: true, token, user: sanitizeUser(user) });
   } catch (error) {
-    console.error("GoogleAuth Error:", error);
+    logger.error("google_auth_error", { error: error.message });
     return res.status(500).json({ success: false, message: "Account request failed" });
   }
 };
@@ -152,18 +157,17 @@ const sendOtp = async (req, res) => {
     if (!email?.trim()) {
       return res.status(400).json({ success: false, message: "Email is required" });
     }
-    const user = await pg.user.findUnique({ where: { email: email.trim().toLowerCase() } });
+    const user = await userRepository.findByEmail(email.trim().toLowerCase());
     if (!user) {
       return res.status(404).json({ success: false, message: "User does not exist." });
     }
-    const otp = Math.floor(1000 + Math.random() * 9000).toString();
+    const otp = crypto.randomInt(100000, 999999).toString();
     const otpExpires = new Date(Date.now() + 5 * 60 * 1000);
-    await pg.user.update({ where: { id: user.id }, data: {
-      resetOtp: String(otp), otpExpires, isOtpVerified: false,
-    } });
+    await userRepository.setOtp(user.id, otp, otpExpires);
     await sendOtpMail(user.email, otp);
     return res.status(200).json({ success: true, message: "OTP sent successfully" });
   } catch (error) {
+    logger.error("send_otp_error", { error: error.message });
     return res.status(500).json({ success: false, message: "Account request failed" });
   }
 };
@@ -174,17 +178,17 @@ const verifyOtp = async (req, res) => {
     if (!email?.trim() || !otp) {
       return res.status(400).json({ success: false, message: "Email and OTP are required" });
     }
-    const user = await pg.user.findUnique({ where: { email: email.trim().toLowerCase() } });
+    const user = await userRepository.findByEmail(email.trim().toLowerCase());
     if (!user || user.resetOtp !== String(otp).trim() || !user.otpExpires || user.otpExpires < new Date()) {
       return res.status(400).json({ success: false, message: "Invalid or expired OTP" });
     }
-    const verified = await pg.user.updateMany({
-      where: { id: user.id, resetOtp: String(otp).trim(), otpExpires: { gt: new Date() } },
-      data: { isOtpVerified: true, resetOtp: null },
-    });
-    if (!verified.count) return res.status(400).json({ success: false, message: "OTP expired" });
+    const verified = await userRepository.verifyOtpAtomic(user.id, String(otp).trim());
+    if (!verified.count) {
+      return res.status(400).json({ success: false, message: "OTP expired" });
+    }
     return res.status(200).json({ success: true, message: "OTP verified successfully" });
   } catch (error) {
+    logger.error("verify_otp_error", { error: error.message });
     return res.status(500).json({ success: false, message: "Account request failed" });
   }
 };
@@ -195,18 +199,20 @@ const resetPassword = async (req, res) => {
     if (!email?.trim() || !newPassword || newPassword.length < 8) {
       return res.status(400).json({ success: false, message: "Valid email and password (min 8 chars) required" });
     }
-    const user = await pg.user.findUnique({ where: { email: email.trim().toLowerCase() } });
-    if (!user || !user.isOtpVerified) {
+    const user = await userRepository.findByEmail(email.trim().toLowerCase());
+    if (!user || !user.isOtpVerified || (user.otpExpires && user.otpExpires < new Date(Date.now() - 15 * 60 * 1000))) {
       return res.status(400).json({ success: false, message: "OTP verification required" });
     }
     const hashedPassword = await bcrypt.hash(newPassword, 10);
-    const changed = await pg.user.updateMany({
-      where: { id: user.id, isOtpVerified: true, otpExpires: { gt: new Date() } },
-      data: { password: hashedPassword, isOtpVerified: false, otpExpires: null, resetOtp: null },
+    await userRepository.updateById(user.id, {
+      password: hashedPassword,
+      isOtpVerified: false,
+      resetOtp: null,
+      otpExpires: null,
     });
-    if (!changed.count) return res.status(400).json({ success: false, message: "OTP expired" });
     return res.status(200).json({ success: true, message: "Password reset successfully" });
   } catch (error) {
+    logger.error("reset_password_error", { error: error.message });
     return res.status(500).json({ success: false, message: "Account request failed" });
   }
 };

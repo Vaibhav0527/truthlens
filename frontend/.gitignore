@@ -25,8 +25,7 @@ public/
 *.cache
 *.tmp
 
-# Ignore dependency lock files if not needed
-package-lock.json
+# Keep package-lock.json tracked for reproducible CI builds
 yarn.lock
 pnpm-lock.yaml
 

@@ -24,7 +24,7 @@ export default function Loader({ onDone }) {
       });
     }, 35);
     return () => { clearInterval(iv); clearTimeout(sTimer); };
-  }, []);
+  }, [onDone]);
 
   if (gone) return null;
 

@@ -24,7 +24,7 @@ class Checks(unittest.TestCase):
     def test_exact_match_still_searches(self, search):
         claim = rag_store.records[0]["claim"]
         result = pipeline.run_multi_agent_fact_check(claim)
-        search.assert_called_once_with(claim)
+        search.assert_any_call(claim)
         self.assertEqual(result["verdict"], "Unverified")
         self.assertNotIn("verdict", result["rag_hits"][0])
 

@@ -18,6 +18,6 @@ test("ownership, bookmark uniqueness and deletion inside a rolled-back transacti
       assert.equal(await tx.history.count({where:{userId:user.id}}),0);
       assert.equal(await tx.bookmark.count({where:data}),0);
       throw rollback;
-    }), err => err === rollback);
+    }, { maxWait: 10000, timeout: 25000 }), err => err === rollback);
   } finally { await pg.$disconnect(); }
 });

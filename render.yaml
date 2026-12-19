@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: truthsearch-ai
+    env: python
+    plan: free
+    rootDir: backend/fake_python
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn api:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+
+  - type: web
+    name: truthsearch-api
+    env: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install && npm run db:setup && npm run db:deploy
+    startCommand: node index.js
+    healthCheckPath: /health

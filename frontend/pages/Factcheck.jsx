@@ -176,7 +176,7 @@ export default function Factcheck({ t }) {
       if (audioBlobUrl.current) { URL.revokeObjectURL(audioBlobUrl.current); audioBlobUrl.current = null; }
 
       timerRef.current = setInterval(() => setVoiceDuration(d => d + 1), 1000);
-    } catch (err) {
+    } catch {
       setVoiceError("Microphone access denied. Please allow mic access.");
     }
   }, []);
@@ -244,7 +244,7 @@ export default function Factcheck({ t }) {
     };
 
     mr.stop();
-  }, []);
+  }, [voiceLang]);
 
   // Cleanup timer & blob URL on unmount
   useEffect(() => () => {

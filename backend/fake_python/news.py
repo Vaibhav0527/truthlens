@@ -13,6 +13,7 @@ from xml.etree import ElementTree
 
 FEEDS = [
     ("India", "The Hindu", "thehindu.com", "https://www.thehindu.com/news/national/feeder/default.rss"),
+    ("Sports", "BBC Sport", "bbc.com", "https://feeds.bbci.co.uk/sport/rss.xml"),
     *[(topic, "BBC News", "bbc.com", f"https://feeds.bbci.co.uk/news/{slug}/rss.xml")
       for topic, slug in [("World", "world"), ("Technology", "technology"),
                           ("Business", "business"), ("Science", "science_and_environment")]],
@@ -60,11 +61,11 @@ def fetch(feed):
         return []
 
 
-def daily_news():
+def daily_news(force: bool = False):
     global _next_refresh
     with _lock:
         now = time.time()
-        if now >= _next_refresh:
+        if force or now >= _next_refresh:
             with ThreadPoolExecutor(max_workers=len(FEEDS)) as pool:
                 for feed, rows in zip(FEEDS, pool.map(fetch, FEEDS)):
                     if rows:

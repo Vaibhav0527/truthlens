@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import fetch from "node-fetch";
 import { pg, asDocument } from "../config/database.js";
+import { cacheGet, cacheSet } from "../services/cache.js";
 
 const PYTHON_API_URL = process.env.PYTHON_API_URL || "http://127.0.0.1:8000";
 
@@ -88,6 +89,22 @@ export const verifyWithApiKey = async (req, res) => {
       return res.status(active ? 429 : 401).json({ success: false,
         message: active ? "API key quota exceeded" : "Invalid or revoked API key" });
     }
+    const cacheKey = `v1:verify:${crypto.createHash("sha256").update(String(url || claim).trim().toLowerCase()).digest("hex")}`;
+    const cached = await cacheGet(cacheKey);
+    if (cached) {
+      return res.json({
+        success: true,
+        cached: true,
+        requestId: crypto.randomUUID(),
+        quota: {
+          used: keyDoc.usageCount,
+          limit: keyDoc.dailyLimit,
+          remaining: Math.max(0, keyDoc.dailyLimit - keyDoc.usageCount),
+        },
+        data: cached,
+      });
+    }
+
     const endpoint = url ? `${PYTHON_API_URL}/check-url` : `${PYTHON_API_URL}/fact-check`;
     const payload = url ? { url } : { claim };
 
@@ -95,6 +112,7 @@ export const verifyWithApiKey = async (req, res) => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(45000),
     });
 
     const data = await pyRes.json();
@@ -102,8 +120,11 @@ export const verifyWithApiKey = async (req, res) => {
       return res.status(pyRes.status).json({ success: false, message: data?.detail || "Verification engine error" });
     }
 
+    await cacheSet(cacheKey, data, 21600);
+
     return res.json({
       success: true,
+      cached: false,
       requestId: crypto.randomUUID(),
       quota: {
         used: keyDoc.usageCount,

@@ -1,5 +1,6 @@
 # Node modules
 node_modules/
+prisma/node_modules/
 
 # Environment files
 .env
@@ -13,8 +14,7 @@ build/
 *.cache
 *.tmp
 
-# Dependency lock files (if not needed)
-package-lock.json
+# Keep package-lock.json tracked for reproducible CI builds
 yarn.lock
 pnpm-lock.yaml
 

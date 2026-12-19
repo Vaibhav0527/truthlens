@@ -56,11 +56,13 @@ const SignIn = () => {
     try {
       const result = await signInWithPopup(auth, provider);
 
+      const idToken = await result.user.getIdToken();
       const { data } = await axios.post(
         `${backendUrl}/api/auth/google-auth`,
         {
           fullname: result.user.displayName,
           email: result.user.email,
+          idToken,
         },
         { withCredentials: true }
       );

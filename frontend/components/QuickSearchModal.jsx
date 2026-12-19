@@ -22,7 +22,7 @@ export default function QuickSearchModal({ isOpen, onClose, t, setPage }) {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen]);
+  }, [isOpen, onClose]);
 
   const openModal = () => {
     setQuery("");

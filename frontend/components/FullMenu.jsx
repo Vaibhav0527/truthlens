@@ -16,7 +16,9 @@ export default function FullMenu({ open, onClose, page, setPage, isDark, toggleT
   const handleSignOut = async () => {
     try {
       await axios.post(`${backendUrl}/api/auth/signout`, {}, { withCredentials: true });
-    } catch {}
+    } catch {
+      // Ignore network errors on signout; client state is cleared below
+    }
     dispatch(clearUserData());
     onClose();
   };

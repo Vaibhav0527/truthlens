@@ -54,7 +54,7 @@ export default function VoiceCheckPage({ t, setPage }) {
       if (audioBlobUrl.current) { URL.revokeObjectURL(audioBlobUrl.current); audioBlobUrl.current = null; }
 
       timerRef.current = setInterval(() => setVoiceDuration(d => d + 1), 1000);
-    } catch (err) {
+    } catch {
       setError("Microphone access denied. Please allow mic access.");
     }
   }, []);

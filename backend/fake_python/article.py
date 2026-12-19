@@ -1,9 +1,25 @@
 """Fetch public articles, checking each redirect before connecting."""
 import ipaddress
+import re
 import socket
+from html import unescape
 from urllib.parse import urljoin, urlsplit
 
 import urllib3
+
+
+def extract_html_article(html: str) -> tuple[str, str]:
+    title_m = re.search(r"<title[^>]*>(.*?)</title>", html, re.IGNORECASE | re.DOTALL)
+    title = unescape(re.sub(r"\s+", " ", title_m.group(1)).strip()) if title_m else "Web Article"
+    cleaned = re.sub(
+        r"<(script|style|noscript|nav|footer|header|aside)[^>]*>.*?</\1>",
+        " ",
+        html,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    text = unescape(re.sub(r"<[^>]+>", " ", cleaned))
+    text = re.sub(r"\s+", " ", text).strip()
+    return title, text
 
 
 def fetch_article(url):

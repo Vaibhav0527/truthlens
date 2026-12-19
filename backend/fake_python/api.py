@@ -8,15 +8,15 @@ import re
 from pathlib import Path
 from typing import Optional
 
-from fastapi import UploadFile, HTTPException, Form
+from fastapi import UploadFile, HTTPException, Form, Request
 from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
 from news import daily_news
 from agent_pipeline import run_multi_agent_fact_check, stream_multi_agent_fact_check
 from rag_store import rag_store
+from job_manager import submit_job, get_job
 from fastapi.middleware.cors import CORSMiddleware
-from article import fetch_article
-from html import unescape
+from article import fetch_article, extract_html_article
 from groq import Groq
 from openai import OpenAI
 from gtts import gTTS
@@ -85,18 +85,58 @@ def fact_check_stream(request: ClaimRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@app.get("/health")
+def health():
+    return {"ok": True, "service": "truthsearch-ai", "rag_records": len(rag_store.records)}
+
+
+def _authorize_job_request(request: Request) -> str:
+    expected = os.getenv("INTERNAL_SERVICE_TOKEN", "").strip()
+    if expected:
+        provided = request.headers.get("x-service-token", "").strip()
+        if provided != expected:
+            raise HTTPException(status_code=401, detail="Unauthorized internal job request")
+    return request.headers.get("x-user-id", "anonymous").strip() or "anonymous"
+
+
+@app.post("/jobs/fact-check", status_code=202)
+def enqueue_fact_check(request: ClaimRequest, raw_request: Request):
+    user_id = _authorize_job_request(raw_request)
+    return submit_job(
+        "fact_check",
+        request.claim,
+        lambda: run_multi_agent_fact_check(request.claim),
+        user_id=user_id,
+        celery_task_name="tasks.fact_check",
+        celery_args=(request.claim,),
+    )
+
+
+@app.post("/jobs/check-url", status_code=202)
+def enqueue_check_url(request: UrlCheckRequest, raw_request: Request):
+    user_id = _authorize_job_request(raw_request)
+    return submit_job(
+        "check_url",
+        request.url,
+        lambda: check_url(request),
+        user_id=user_id,
+        celery_task_name="tasks.check_url",
+        celery_args=(request.url,),
+    )
+
+
+@app.get("/jobs/{job_id}")
+def job_status(job_id: str, raw_request: Request):
+    user_id = _authorize_job_request(raw_request)
+    job = get_job(job_id, user_id=user_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return job
+
+
 @app.get("/rag/stats")
 def rag_stats():
     return {"total_records": len(rag_store.records)}
-
-
-def _extract_html_article(html: str) -> tuple[str, str]:
-    title_m = re.search(r"<title[^>]*>(.*?)</title>", html, re.IGNORECASE | re.DOTALL)
-    title = unescape(re.sub(r"\s+", " ", title_m.group(1)).strip()) if title_m else "Web Article"
-    cleaned = re.sub(r"<(script|style|noscript|nav|footer|header|aside)[^>]*>.*?</\1>", " ", html, flags=re.IGNORECASE | re.DOTALL)
-    text = unescape(re.sub(r"<[^>]+>", " ", cleaned))
-    text = re.sub(r"\s+", " ", text).strip()
-    return title, text
 
 
 @app.post("/check-url")
@@ -109,7 +149,7 @@ def check_url(request: UrlCheckRequest):
             html = fetch_article(url)
         except Exception:
             raise HTTPException(status_code=422, detail="Could not read this public article. Switch to Claim / Text to check the headline.")
-        title, article_text = _extract_html_article(html)
+        title, article_text = extract_html_article(html)
         if len(article_text) < 40:
             raise HTTPException(status_code=422, detail="Could not extract readable article text from URL.")
         excerpt = article_text[:450] + ("..." if len(article_text) > 450 else "")

@@ -20,7 +20,11 @@ export default function VoicePage({ t }) {
       }, 60);
     }
   };
-  const bars = [...Array(32)].map((_, i) => ({ h: Math.random() * 75 + 12, d: i * .055 }));
+  const bars = [...Array(32)].map((_, i) => ({
+    h: 22 + ((i * 29) % 64),
+    d: i * 0.055,
+    dur: 0.45 + ((i * 17) % 40) / 100,
+  }));
 
   return (
     <div ref={vRef} style={{ paddingTop: 84, minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "80px 60px", position: "relative", zIndex: 1 }}>
@@ -32,7 +36,7 @@ export default function VoicePage({ t }) {
             <div key={i} style={{
               width: 3, borderRadius: 3, background: done ? t.hi : t.accent,
               height: recording ? `${b.h}%` : "12%",
-              animation: recording ? `vB${i % 4} ${.45 + Math.random() * .4}s ${b.d}s ease-in-out infinite alternate` : "none",
+              animation: recording ? `vB${i % 4} ${b.dur}s ${b.d}s ease-in-out infinite alternate` : "none",
               transition: "height .5s ease, background .4s", opacity: recording ? .9 : done ? .7 : .22
             }} />
           ))}

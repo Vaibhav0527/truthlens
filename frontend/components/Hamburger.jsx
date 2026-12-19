@@ -3,7 +3,7 @@ import { useState } from "react";
 // ─── CYBERPUNK HAMBURGER / EXIT BUTTON ───────────────────────────────────────
 // Palette: off-white #f0ece4, purple #b57bff / #6d28d9, black #0a0a0a, beige #d4c9a8, white #ffffff
 
-export default function Hamburger({ open, onToggle, t }) {
+export default function Hamburger({ open, onToggle }) {
   const [hovered, setHovered] = useState(false);
 
   // Cyberpunk palette

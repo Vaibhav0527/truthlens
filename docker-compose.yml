@@ -1,15 +1,71 @@
 services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   python-ai:
     build:
       context: ./backend/fake_python
     restart: unless-stopped
+    env_file:
+      - ./backend/.env
     environment:
-      - TAVILY_API_KEY
-      - OPENROUTER_API_KEY
-      - GROQ_API_KEY
-      - GEMINI_API_KEY
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_ENABLED=true
     ports:
       - "8000:8000"
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')\""]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  celery-worker:
+    build:
+      context: ./backend/fake_python
+    restart: unless-stopped
+    command: celery -A celery_app worker --loglevel=info --concurrency=2
+    env_file:
+      - ./backend/.env
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_ENABLED=true
+      - NODE_API_URL=http://node-api:4000
+    depends_on:
+      redis:
+        condition: service_healthy
+      python-ai:
+        condition: service_healthy
+
+  celery-beat:
+    build:
+      context: ./backend/fake_python
+    restart: unless-stopped
+    command: celery -A celery_app beat --loglevel=info
+    env_file:
+      - ./backend/.env
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_ENABLED=true
+      - NODE_API_URL=http://node-api:4000
+    depends_on:
+      redis:
+        condition: service_healthy
+      celery-worker:
+        condition: service_started
 
   node-api:
     build:
@@ -19,20 +75,26 @@ services:
       - ./backend/.env
     environment:
       - PYTHON_API_URL=http://python-ai:8000
+      - REDIS_URL=redis://redis:6379/0
     ports:
       - "4000:4000"
     depends_on:
-      - python-ai
+      redis:
+        condition: service_healthy
+      python-ai:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:4000/health').then(r => process.exit(r.ok ? 0 : 1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 3
 
   frontend:
-    environment:
-      - VITE_SERVER_URL=http://localhost:8000
-      - VITE_BACKEND_URL=http://localhost:4000
     build:
       context: ./frontend
     restart: unless-stopped
     ports:
       - "5173:5173"
     depends_on:
-      - node-api
-      - python-ai
+      node-api:
+        condition: service_healthy
